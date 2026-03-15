@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TradeJournal Pro</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="logo">
+        <div class="logo-icon">📈</div>
+        <span class="logo-text">TradeJournal</span>
+      </div>
+      <nav class="nav-section">
+        <div class="nav-label">Main</div>
+        <div class="nav-item active" data-view="dashboard"><span>📊</span> Dashboard</div>
+        <div class="nav-item" data-view="journal"><span>📝</span> Trade Journal</div>
+        <div class="nav-item" data-view="strategies"><span>🎯</span> Strategies</div>
+        <div class="nav-item" data-view="analytics"><span>📉</span> Analytics</div>
+      </nav>
+      <nav class="nav-section">
+        <div class="nav-label">Quick Stats</div>
+        <div style="padding: 12px;">
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Current Streak</div>
+          <div style="font-size: 24px; font-weight: 700; color: var(--accent-green);" id="sidebar-streak">0 🔥</div>
+        </div>
+        <div style="padding: 0 12px 12px;">
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Win Rate</div>
+          <div style="font-size: 24px; font-weight: 700;" id="sidebar-winrate">0%</div>
+        </div>
+      </nav>
+      <div style="margin-top: auto; padding: 12px;">
+        <button class="btn btn-secondary" style="width: 100%; justify-content: center;" onclick="exportToCSV()"><span>📥</span> Export CSV</button>
+      </div>
+    </aside>
+    <main class="main-content" id="main-content">
+      <header class="header">
+        <div class="header-left">
+          <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+          <h1 class="page-title" id="page-title">Dashboard</h1>
+        </div>
+        <div class="header-right">
+          <div class="search-bar">
+            <span>🔍</span>
+            <input type="text" placeholder="Search trades..." id="search-input" onkeyup="handleSearch(event)">
+          </div>
+          <button class="btn btn-primary" onclick="openTradeModal()"><span>➕</span> New Trade</button>
+        </div>
+      </header>
+      <section class="view-section active" id="view-dashboard">
+        <div class="stats-grid">
+          <div class="glass stat-card green">
+            <div class="stat-label">Total Trades</div>
+            <div class="stat-value" id="stat-total">0</div>
+            <div class="stat-change">This month: <span id="stat-month">0</span></div>
+          </div>
+          <div class="glass stat-card blue">
+            <div class="stat-label">Win Rate</div>
+            <div class="stat-value" id="stat-winrate">0%</div>
+            <div class="stat-change">Wins: <span id="stat-wins">0</span> | Losses: <span id="stat-losses">0</span></div>
+          </div>
+          <div class="glass stat-card purple">
+            <div class="stat-label">Total P/L</div>
+            <div class="stat-value" id="stat-pl">$0</div>
+            <div class="stat-change">Avg RR: <span id="stat-avgrr">0</span></div>
+          </div>
+          <div class="glass stat-card green">
+            <div class="stat-label">Best Setup</div>
+            <div class="stat-value" id="stat-best-setup">-</div>
+            <div class="stat-change"><span id="stat-best-winrate">0%</span> win rate</div>
+          </div>
+        </div>
+        <div class="charts-grid">
+          <div class="glass chart-card">
+            <div class="chart-header"><h3 class="chart-title">Equity Curve</h3></div>
+            <div class="chart-container"><canvas id="equityChart"></canvas></div>
+          </div>
+          <div class="glass chart-card">
+            <div class="chart-header"><h3 class="chart-title">Weekly Performance</h3></div>
+            <div class="chart-container"><canvas id="weeklyChart"></canvas></div>
+          </div>
+        </div>
+        <div class="glass heatmap-card">
+          <div class="chart-header"><h3 class="chart-title">Performance Heatmap</h3></div>
+          <div class="heatmap-grid" id="heatmap-grid"></div>
+          <div class="heatmap-legend">
+            <span>Less</span>
+            <div class="heatmap-legend-item" style="background: rgba(255, 71, 87, 0.3);"></div>
+            <div class="heatmap-legend-item" style="background: rgba(255, 71, 87, 0.1);"></div>
+            <div class="heatmap-legend-item" style="background: rgba(255, 255, 255, 0.05);"></div>
+            <div class="heatmap-legend-item" style="background: rgba(0, 212, 170, 0.1);"></div>
+            <div class="heatmap-legend-item" style="background: rgba(0, 212, 170, 0.3);"></div>
+            <div class="heatmap-legend-item" style="background: rgba(0, 212, 170, 0.6);"></div>
+            <span>More</span>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="glass streak-card">
+            <div class="streak-icon">🔥</div>
+            <div class="streak-info"><h3 id="win-streak">0</h3><p>Current Win Streak</p></div>
+          </div>
+          <div class="glass streak-card">
+            <div class="streak-icon" style="background: var(--gradient-blue);">🏆</div>
+            <div class="streak-info"><h3 id="best-streak">0</h3><p>Best Win Streak</p></div>
+          </div>
+          <div class="glass streak-card">
+            <div class="streak-icon" style="background: var(--gradient-red);">📉</div>
+            <div class="streak-info"><h3 id="drawdown">0%</h3><p>Max Drawdown</p></div>
+          </div>
+        </div>
+      </section>
+      <section class="view-section" id="view-journal">
+        <div class="database-container">
+          <div class="database-toolbar">
+            <div class="database-filters">
+              <button class="filter-btn active" data-filter="all">All</button>
+              <button class="filter-btn" data-filter="Win">Wins</button>
+              <button class="filter-btn" data-filter="Loss">Losses</button>
+              <button class="filter-btn" data-filter="BE">Breakeven</button>
+            </div>
+            <div class="database-filters">
+              <select class="form-select" id="filter-setup" style="padding: 8px 14px;" onchange="filterBySetup()">
+                <option value="all">All Setups</option>
+              </select>
+              <select class="form-select" id="filter-session" style="padding: 8px 14px;" onchange="filterBySession()">
+                <option value="all">All Sessions</option>
+                <option value="Asia">Asia</option>
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th><th>Pair</th><th>Session</th><th>Type</th><th>Setup</th><th>Entry</th><th>SL</th><th>TP</th><th>Risk %</th><th>R:R</th><th>Result</th><th>P/L</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="trades-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="view-section" id="view-strategies">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+          <p style="color: var(--text-secondary);">Your trading setups and strategies library</p>
+          <button class="btn btn-primary" onclick="openStrategyModal()"><span>➕</span> New Strategy</button>
+        </div>
+        <div class="strategy-grid" id="strategies-grid"></div>
+      </section>
+      <section class="view-section" id="view-analytics">
+        <div class="charts-grid">
+          <div class="glass chart-card">
+            <div class="chart-header"><h3 class="chart-title">Win Rate by Setup</h3></div>
+            <div class="chart-container"><canvas id="setupWinRateChart"></canvas></div>
+          </div>
+          <div class="glass chart-card">
+            <div class="chart-header"><h3 class="chart-title">Win Rate by Session</h3></div>
+            <div class="chart-container"><canvas id="sessionWinRateChart"></canvas></div>
+          </div>
+        </div>
+        <div class="analytics-grid">
+          <div class="glass analytics-card">
+            <div class="analytics-title">Performance by Instrument</div>
+            <div id="instrument-analytics"></div>
+          </div>
+          <div class="glass analytics-card">
+            <div class="analytics-title">Risk Analysis</div>
+            <div id="risk-analytics"></div>
+          </div>
+          <div class="glass analytics-card">
+            <div class="analytics-title">Monthly Summary</div>
+            <div id="monthly-analytics"></div>
+          </div>
+          <div class="glass analytics-card">
+            <div class="analytics-title">Trade Distribution</div>
+            <div id="distribution-analytics"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="modal-overlay" id="trade-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">New Trade Entry</h2>
+        <button class="modal-close" onclick="closeTradeModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="trade-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Date *</label>
+              <input type="date" class="form-input" id="trade-date" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pair / Instrument *</label>
+              <select class="form-select" id="trade-pair" required>
+                <option value="">Select pair...</option>
+                <optgroup label="Forex Major">
+                  <option value="EUR/USD">EUR/USD</option>
+                  <option value="GBP/USD">GBP/USD</option>
+                  <option value="USD/JPY">USD/JPY</option>
+                  <option value="USD/CHF">USD/CHF</option>
+                  <option value="AUD/USD">AUD/USD</option>
+                  <option value="USD/CAD">USD/CAD</option>
+                  <option value="NZD/USD">NZD/USD</option>
+                </optgroup>
+                <optgroup label="Crosses">
+                  <option value="EUR/GBP">EUR/GBP</option>
+                  <option value="EUR/JPY">EUR/JPY</option>
+                  <option value="GBP/JPY">GBP/JPY</option>
+                </optgroup>
+                <optgroup label="Commodities">
+                  <option value="XAU/USD">Gold (XAU/USD)</option>
+                  <option value="XAG/USD">Silver (XAG/USD)</option>
+                </optgroup>
+                <optgroup label="Indices">
+                  <option value="US30">US30</option>
+                  <option value="US500">US500</option>
+                  <option value="NAS100">NAS100</option>
+                </optgroup>
+                <optgroup label="Crypto">
+                  <option value="BTC/USD">BTC/USD</option>
+                  <option value="ETH/USD">ETH/USD</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Session *</label>
+              <select class="form-select" id="trade-session" required>
+                <option value="">Select session...</option>
+                <option value="Asia">Asia</option>
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Trade Type *</label>
+              <select class="form-select" id="trade-type" required>
+                <option value="">Select type...</option>
+                <option value="Buy">Buy (Long)</option>
+                <option value="Sell">Sell (Short)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Setup Name *</label>
+              <select class="form-select" id="trade-setup" required>
+                <option value="">Select setup...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Strategy Category</label>
+              <select class="form-select" id="trade-strategy">
+                <option value="">Select strategy...</option>
+                <option value="ICT">ICT Concepts</option>
+                <option value="SMC">Smart Money Concepts</option>
+                <option value="Price Action">Price Action</option>
+                <option value="Breakout">Breakout</option>
+                <option value="Reversal">Reversal</option>
+                <option value="Trend Following">Trend Following</option>
+                <option value="Range Trading">Range Trading</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Entry Price *</label>
+              <input type="number" step="0.00001" class="form-input" id="trade-entry" placeholder="1.08500" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Stop Loss *</label>
+              <input type="number" step="0.00001" class="form-input" id="trade-sl" placeholder="1.08400" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Take Profit *</label>
+              <input type="number" step="0.00001" class="form-input" id="trade-tp" placeholder="1.08700" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Risk % *</label>
+              <input type="number" step="0.1" class="form-input" id="trade-risk" placeholder="1.0" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Position Size</label>
+              <input type="text" class="form-input" id="trade-size" placeholder="0.50 lots">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Result *</label>
+              <select class="form-select" id="trade-result" required>
+                <option value="">Select result...</option>
+                <option value="Win">Win</option>
+                <option value="Loss">Loss</option>
+                <option value="BE">Breakeven</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">R:R Ratio</label>
+              <input type="text" class="form-input" id="trade-rr" placeholder="1:2" readonly>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Profit/Loss $</label>
+              <input type="number" step="0.01" class="form-input" id="trade-pl" placeholder="200.00">
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Notes</label>
+              <textarea class="form-textarea" id="trade-notes" placeholder="Trade notes, lessons learned..."></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Chart Screenshot</label>
+              <div class="file-upload" onclick="document.getElementById('trade-screenshot').click()">
+                <input type="file" id="trade-screenshot" accept="image/*" onchange="handleScreenshot(event)">
+                <div class="file-upload-text">📷 Click to upload chart screenshot</div>
+                <img id="screenshot-preview" class="image-preview" style="display: none;">
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeTradeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveTrade()">Save Trade</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="strategy-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">New Strategy</h2>
+        <button class="modal-close" onclick="closeStrategyModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="strategy-form">
+          <div class="form-grid">
+            <div class="form-group full-width">
+              <label class="form-label">Setup Name *</label>
+              <input type="text" class="form-input" id="strategy-name" placeholder="e.g., London Open Breakout" required>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Description</label>
+              <textarea class="form-textarea" id="strategy-description" placeholder="Describe your setup..."></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Rules</label>
+              <textarea class="form-textarea" id="strategy-rules" placeholder="1. Identify market structure&#10;2. Wait for liquidity sweep&#10;3. Enter on confirmation..."></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Entry Checklist</label>
+              <textarea class="form-textarea" id="strategy-checklist" placeholder="☐ Trend direction confirmed&#10;☐ Key level identified&#10;☐ Entry signal present"></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Tags (comma separated)</label>
+              <input type="text" class="form-input" id="strategy-tags" placeholder="Liquidity, Breakout, ICT">
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeStrategyModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveStrategy()">Save Strategy</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="strategy-detail-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="detail-strategy-name">Strategy Details</h2>
+        <button class="modal-close" onclick="closeStrategyDetailModal()">×</button>
+      </div>
+      <div class="modal-body" id="strategy-detail-body"></div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="trade-detail-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Trade Details</h2>
+        <button class="modal-close" onclick="closeTradeDetailModal()">×</button>
+      </div>
+      <div class="modal-body" id="trade-detail-body"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast">
+    <span id="toast-icon">✓</span>
+    <span id="toast-message">Trade saved successfully!</span>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
